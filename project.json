@@ -1,0 +1,7 @@
+﻿{
+  "name": "vibe-coding-03-focus-timer-analytics",
+  "title": "Focus Timer Analytics",
+  "description": "A Pomodoro timer with productivity heatmaps and local analytics.",
+  "type": "static-browser-app"
+}
+
