@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Focus Timer Analytics</title>
+  <style>
+    :root { color-scheme: dark; --bg:#101312; --panel:#f7f1e61a; --text:#fbfaf7; --muted:#aab7b0; --accent:#8bd3dd; --good:#b8f28b; --warn:#f5c167; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:linear-gradient(145deg,#101312,#22322f 45%,#151619); color:var(--text); font:15px/1.5 Inter, system-ui, sans-serif; }
+    main { width:min(1100px, calc(100% - 28px)); margin:0 auto; padding:28px 0; display:grid; gap:16px; grid-template-columns:.9fr 1.1fr; }
+    .timer, .panel { border:1px solid #ffffff24; border-radius:8px; background:var(--panel); padding:20px; backdrop-filter:blur(14px); }
+    .timer { min-height:calc(100vh - 56px); display:flex; flex-direction:column; justify-content:space-between; }
+    h1 { margin:0; font-size:clamp(2rem, 8vw, 5rem); line-height:1; letter-spacing:0; }
+    h2 { margin:0 0 12px; }
+    .clock { font-size:clamp(4rem, 15vw, 8rem); line-height:1; margin:36px 0 18px; font-variant-numeric:tabular-nums; }
+    button, input { border:1px solid #ffffff28; border-radius:8px; padding:10px 12px; background:#ffffff12; color:var(--text); font:inherit; }
+    button { cursor:pointer; }
+    .primary { background:var(--accent); color:#0a1618; border-color:transparent; font-weight:700; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .settings { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:18px; }
+    label { color:var(--muted); font-size:13px; }
+    input { width:100%; margin-top:5px; }
+    .dashboard { display:grid; gap:16px; }
+    .heatmap { display:grid; grid-template-columns:repeat(14,1fr); gap:5px; }
+    .cell { aspect-ratio:1; border-radius:3px; background:#ffffff12; border:1px solid #ffffff10; }
+    .bars { display:grid; gap:8px; }
+    .bar { display:grid; grid-template-columns:80px 1fr 48px; gap:10px; align-items:center; }
+    .track { height:12px; border-radius:999px; background:#ffffff12; overflow:hidden; }
+    .track span { display:block; height:100%; background:linear-gradient(90deg,var(--accent),var(--good)); }
+    .log { display:grid; gap:8px; max-height:220px; overflow:auto; }
+    .log div { display:flex; justify-content:space-between; border-bottom:1px solid #ffffff14; padding-bottom:6px; color:var(--muted); }
+    @media (max-width:820px) { main { grid-template-columns:1fr; } .timer { min-height:auto; } .settings { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="timer">
+      <div>
+        <h1>Focus</h1>
+        <p id="state">Ready for a focused session.</p>
+        <div class="clock" id="clock">25:00</div>
+        <div class="row">
+          <button class="primary" id="start">Start</button>
+          <button id="pause">Pause</button>
+          <button id="complete">Complete</button>
+          <button id="reset">Reset</button>
+        </div>
+        <div class="settings">
+          <label>Focus minutes<input id="focus" type="number" min="1" value="25"></label>
+          <label>Break minutes<input id="break" type="number" min="1" value="5"></label>
+          <label>Goal sessions<input id="goal" type="number" min="1" value="4"></label>
+        </div>
+      </div>
+      <p>Sessions are saved in local storage and shown as a contribution-style activity map.</p>
+    </section>
+    <section class="dashboard">
+      <div class="panel"><h2>Last 14 Days</h2><div class="heatmap" id="heatmap"></div></div>
+      <div class="panel"><h2>Weekly Minutes</h2><div class="bars" id="bars"></div></div>
+      <div class="panel"><h2>Session Log</h2><div class="log" id="log"></div></div>
+    </section>
+  </main>
+  <script>
+    const $ = id => document.querySelector(id);
+    const sessions = JSON.parse(localStorage.focusSessions || "[]");
+    let seconds = 25 * 60, running = false, timer = null;
+    function save() { localStorage.focusSessions = JSON.stringify(sessions); }
+    function fmt(sec) { return `${String(Math.floor(sec / 60)).padStart(2,"0")}:${String(sec % 60).padStart(2,"0")}`; }
+    function setClock() { $("#clock").textContent = fmt(seconds); }
+    function resetClock() { seconds = Math.max(1, +$("#focus").value) * 60; setClock(); }
+    function tick() {
+      if (seconds > 0) { seconds--; setClock(); return; }
+      completeSession();
+    }
+    function completeSession() {
+      clearInterval(timer); running = false;
+      const minutes = Math.max(1, +$("#focus").value);
+      sessions.push({ date:new Date().toISOString(), minutes });
+      save(); render(); seconds = Math.max(1, +$("#break").value) * 60; setClock();
+      $("#state").textContent = "Session saved. Take a break.";
+    }
+    function dayKey(d) { return d.toISOString().slice(0,10); }
+    function render() {
+      const totals = {};
+      sessions.forEach(s => totals[s.date.slice(0,10)] = (totals[s.date.slice(0,10)] || 0) + s.minutes);
+      const cells = [];
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        const total = totals[dayKey(d)] || 0;
+        const opacity = Math.min(.95, .12 + total / 100);
+        cells.push(`<div class="cell" title="${dayKey(d)}: ${total} min" style="background:rgba(139,211,221,${opacity})"></div>`);
+      }
+      $("#heatmap").innerHTML = cells.join("");
+      const week = Array.from({length:7}, (_,i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return dayKey(d); });
+      const max = Math.max(1, ...week.map(k => totals[k] || 0));
+      $("#bars").innerHTML = week.map(k => `<div class="bar"><span>${k.slice(5)}</span><div class="track"><span style="width:${(totals[k] || 0) / max * 100}%"></span></div><span>${totals[k] || 0}m</span></div>`).join("");
+      $("#log").innerHTML = sessions.slice(-8).reverse().map(s => `<div><span>${new Date(s.date).toLocaleString()}</span><strong>${s.minutes} min</strong></div>`).join("") || "<p>No sessions yet.</p>";
+    }
+    $("#start").onclick = () => { if (running) return; running = true; $("#state").textContent = "Deep work in progress."; timer = setInterval(tick, 1000); };
+    $("#pause").onclick = () => { running = false; clearInterval(timer); $("#state").textContent = "Paused."; };
+    $("#complete").onclick = completeSession;
+    $("#reset").onclick = resetClock;
+    $("#focus").onchange = resetClock;
+    resetClock(); render();
+  </script>
+</body>
+</html>
