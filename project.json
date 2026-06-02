@@ -1,7 +1,23 @@
 ﻿{
-    "title":  "Focus Timer Analytics",
-    "description":  "A focused work timer with session tracking, heatmaps, and weekly productivity charts.",
+    "entrypoints":  {
+                        "typescript":  "src/project-manifest.ts",
+                        "html":  "index.html",
+                        "javascript":  "assets/app.js",
+                        "css":  "assets/styles.css",
+                        "python":  "scripts/metadata_check.py"
+                    },
     "name":  "focus-timer-analytics",
-    "type":  "static-browser-app"
+    "description":  "A focused work timer with session tracking, heatmaps, and weekly productivity charts.",
+    "type":  "static-browser-app",
+    "languages":  [
+                      "HTML",
+                      "CSS",
+                      "JavaScript",
+                      "TypeScript",
+                      "Python",
+                      "JSON",
+                      "Markdown"
+                  ],
+    "title":  "Focus Timer Analytics"
 }
 
